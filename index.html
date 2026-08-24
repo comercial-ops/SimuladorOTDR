@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simuladores de Fibra Óptica y OTDR</title>
+<style>
+  body{margin:0;background:#05070a;color:#dfe6ea;font-family:Arial,Helvetica,sans-serif;
+    display:flex;flex-direction:column;align-items:center;padding:60px 20px;min-height:100vh;}
+  h1{color:#fff;font-size:24px;margin-bottom:6px;text-align:center;}
+  .sub{color:#8a97a1;font-size:14px;margin-bottom:40px;text-align:center;max-width:600px;line-height:1.6;}
+  .cards{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;max-width:900px;}
+  .card{background:#12161b;border:1px solid #232a32;border-radius:14px;padding:26px;width:320px;text-decoration:none;color:#dfe6ea;transition:.15s;}
+  .card:hover{border-color:#d97706;transform:translateY(-3px);}
+  .card h2{font-size:16px;color:#fff;margin:0 0 8px;}
+  .card p{font-size:12.5px;color:#8a97a1;line-height:1.6;margin:0 0 14px;}
+  .tag{display:inline-block;background:#1a2a1f;color:#bfe6c4;font-size:11px;padding:3px 8px;border-radius:5px;margin-right:6px;}
+  footer{margin-top:50px;font-size:11.5px;color:#5c6d7d;text-align:center;max-width:600px;line-height:1.6;}
+  footer a{color:#8a97a1;}
+</style>
+</head>
+<body>
+  <h1>Simuladores de Fibra Óptica y OTDR</h1>
+  <div class="sub">Herramientas educativas para técnicos de fibra óptica: reflectometría, GUIs de equipos reales y física de la fibra.</div>
+  <div class="cards">
+    <a class="card" href="simuladores/otdr-multimarca.html">
+      <h2>📟 Simulador OTDR multi-marca</h2>
+      <p>GUI funcional de EXFO MAX-730B, VIAVI SmartOTDR y Grandway FHO5000, con 6 escenarios (P2P, FTTH, GPON con splitters, largo alcance) y editor de eventos en vivo.</p>
+      <span class="tag">6 escenarios</span><span class="tag">3 marcas</span><span class="tag">Splitters GR-1209</span>
+    </a>
+    <a class="card" href="simuladores/fisica-fibra-optica.html">
+      <h2>🔬 Física de la fibra óptica</h2>
+      <p>Qué le pasa a la luz dentro de la fibra: reflexión de Fresnel, retrodispersión Rayleigh, zona muerta, empalmes y macrocurvaturas — con animación y fórmulas.</p>
+      <span class="tag">Animado</span><span class="tag">Fórmulas</span>
+    </a>
+  </div>
+  <footer>
+    Proyecto educativo sin fines comerciales. No afiliado a EXFO, VIAVI Solutions ni Grandway.
+    Ver <a href="README.md">README</a> para referencias técnicas y manuales oficiales de fabricantes.
+  </footer>
+</body>
+</html>

@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador OTDR — 6 escenarios (EXFO / VIAVI / Grandway)</title>
+<style>
+:root{ --bg:#111417; --panel:#1b1f24; --ink:#dfe6ea; --muted:#8a97a1; }
+*{box-sizing:border-box;}
+body{margin:0;background:#05070a;color:var(--ink);font-family:Arial,Helvetica,sans-serif;
+  display:flex;flex-direction:column;align-items:center;padding:18px;min-height:100vh;}
+
+.top-bar{width:100%;max-width:1260px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px;}
+.top-bar h1{font-size:16px;font-weight:600;color:#fff;margin:0;letter-spacing:.3px;}
+.top-bar .sub{color:var(--muted);font-size:12px;margin-top:2px;}
+.device-tabs{display:flex;gap:6px;}
+.device-tabs button{background:#1a1e23;border:1px solid #2c333a;color:#9aa5ad;padding:8px 14px;
+  border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.3px;transition:.15s;}
+.device-tabs button:hover{border-color:#4a5560;color:#fff;}
+.device-tabs button.active{background:#2b323a;color:#fff;border-color:#5a6673;}
+
+.scenario-tabs{width:100%;max-width:1260px;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.scenario-tabs button{flex:1;min-width:150px;background:#12161b;border:1px solid #232a32;color:#9aa5ad;
+  padding:8px 8px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:600;text-align:center;}
+.scenario-tabs button:hover{border-color:#d97706;color:#fff;}
+.scenario-tabs button.active{background:#2a1e0f;color:#ffb35c;border-color:#d97706;}
+
+.scenario-banner{width:100%;max-width:1260px;background:#161a1f;border:1px solid #262c33;border-left:4px solid #d97706;
+  border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:12.5px;color:#c9d1d8;line-height:1.5;}
+.scenario-banner b{color:#fff;}
+
+.instructor-toggle{width:100%;max-width:1260px;margin-bottom:10px;}
+.instructor-toggle button{width:100%;text-align:left;background:#1a2a1f;border:1px solid #2e4d38;color:#bfe6c4;
+  padding:10px 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;}
+.instructor-panel{width:100%;max-width:1260px;background:#0e1512;border:1px solid #2e4d38;border-top:none;
+  border-radius:0 0 8px 8px;padding:14px;margin-top:-10px;margin-bottom:14px;display:none;}
+.instructor-panel.show{display:block;}
+.instructor-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
+.instructor-row label{font-size:11.5px;color:#9fcaa5;}
+.instructor-row input[type=number]{width:80px;background:#0a120e;color:#fff;border:1px solid #2e4d38;border-radius:5px;padding:5px 6px;font-size:12px;}
+.instructor-row button{background:#276b3a;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-size:11.5px;cursor:pointer;font-weight:600;}
+.instructor-row button.secondary{background:#2a3a2e;}
+.editor-scroll{overflow-x:auto;}
+table.editor{width:100%;border-collapse:collapse;font-size:11.5px;min-width:920px;}
+table.editor th{background:#132018;color:#9fcaa5;padding:6px 6px;text-align:left;font-weight:600;border-bottom:1px solid #2e4d38;white-space:nowrap;}
+table.editor td{padding:4px 5px;border-bottom:1px solid #1b2a1f;}
+table.editor input, table.editor select{width:100%;background:#0a120e;color:#fff;border:1px solid #2e4d38;border-radius:4px;padding:4px 5px;font-size:11.5px;}
+table.editor input[disabled], table.editor select[disabled]{opacity:.3;}
+.rowdel{background:#3a1c1c;color:#ff9c9c;border:none;border-radius:4px;padding:3px 7px;cursor:pointer;font-size:11px;}
+.rowphys{background:#132a3a;color:#8fd0ff;border:none;border-radius:4px;padding:3px 7px;cursor:pointer;font-size:11px;}
+.editor-note{font-size:11px;color:#7fa588;margin-top:8px;line-height:1.5;}
+
+.device-frame{width:100%;max-width:1260px;border-radius:22px;padding:22px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.55);}
+.brand-strip{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:0 4px;}
+.brand-strip .logo{font-weight:800;font-size:15px;letter-spacing:.5px;}
+.brand-strip .model{font-size:11px;color:var(--muted);}
+.screen{border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(0,0,0,.6), inset 0 0 30px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;min-height:560px;}
+.status-bar{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.08);}
+.status-bar .chip{padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.06);margin-right:6px;}
+.status-left, .status-right{display:flex;align-items:center;flex-wrap:wrap;gap:4px;}
+.screen-body{display:flex;flex:1;min-height:0;}
+.plot-wrap{flex:1;display:flex;flex-direction:column;padding:8px 10px;min-width:0;}
+canvas{width:100%;display:block;cursor:crosshair;}
+.plot-area{flex:1;min-height:230px;position:relative;}
+.readout{display:flex;justify-content:space-between;font-size:11px;padding:4px 2px;color:var(--muted);}
+.readout span b{color:#fff;}
+.side-panel{width:230px;border-left:1px solid rgba(255,255,255,.08);padding:10px;font-size:11.5px;display:flex;flex-direction:column;gap:8px;overflow:auto;}
+.side-panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:6px 0 2px;}
+.field{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.field label{color:#c3ccd2;}
+.events-tab{border-top:1px solid rgba(255,255,255,.08);max-height:150px;overflow:auto;}
+table{width:100%;border-collapse:collapse;font-size:11px;}
+th,td{padding:5px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap;}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:inherit;}
+tr.total td{font-weight:700;color:#fff;border-top:1px solid rgba(255,255,255,.15);}
+tr.evt-connector td:nth-child(2){color:#8fd0ff;}
+tr.evt-splice td:nth-child(2){color:#c8ff8f;}
+tr.evt-macrobend td:nth-child(2){color:#ffb27a;}
+tr.evt-splitter td:nth-child(2){color:#d6a6ff;}
+tr.evt-end td:nth-child(2){color:#ff9c9c;}
+.softkeys{display:flex;border-top:1px solid rgba(255,255,255,.1);}
+.softkeys button{flex:1;padding:9px 4px;background:transparent;border:none;border-right:1px solid rgba(255,255,255,.08);color:#cfd8dd;font-size:11px;cursor:pointer;}
+.softkeys button:last-child{border-right:none;}
+.softkeys button:hover{background:rgba(255,255,255,.06);}
+.hw-buttons{display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap;}
+.hw-btn{padding:8px 14px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(0,0,0,.3);color:#fff;letter-spacing:.3px;user-select:none;}
+.hw-btn:active{transform:translateY(1px);}
+.overlay{position:absolute;inset:0;background:rgba(5,7,10,.92);display:none;flex-direction:column;padding:18px 22px;overflow:auto;z-index:5;}
+.overlay.show{display:flex;}
+.overlay h2{margin:0 0 12px;font-size:14px;color:#fff;}
+.ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-bottom:16px;}
+.ov-field{display:flex;flex-direction:column;gap:4px;}
+.ov-field label{font-size:11px;color:var(--muted);}
+.ov-field select, .ov-field input{background:#12161b;color:#fff;border:1px solid #333c44;border-radius:6px;padding:7px 8px;font-size:12px;}
+.ov-actions{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;}
+.ov-actions button{padding:9px 16px;border-radius:7px;border:none;font-size:12px;font-weight:600;cursor:pointer;}
+.btn-primary{background:#d97706;color:#111;}
+.btn-secondary{background:#2a3038;color:#dfe6ea;}
+.file-list{border:1px solid #262c33;border-radius:8px;overflow:hidden;margin-bottom:14px;}
+.file-row{display:flex;justify-content:space-between;padding:8px 12px;font-size:12px;border-bottom:1px solid #21262c;background:#12161b;}
+.file-row:last-child{border-bottom:none;}
+.file-row .fname{color:#fff;}
+.file-row .fmeta{color:var(--muted);}
+.toast{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#1d2a1f;border:1px solid #3a6b3f;color:#bfe6c4;padding:8px 16px;border-radius:8px;font-size:12px;display:none;z-index:10;}
+.toast.show{display:block;}
+.relative{position:relative;}
+.legend-note{max-width:1260px;width:100%;margin-top:14px;font-size:11.5px;color:#8a97a1;line-height:1.5;}
+.legend-note b{color:#c9d1d8;}
+
+/* modal de fisica */
+.physFiber{width:100%;background:#0a1017;border-radius:6px;margin-bottom:8px;}
+.physDesc{font-size:12px;color:#c9d1d8;line-height:1.6;background:#0a1017;border:1px dashed #333c44;border-radius:8px;padding:10px 12px;}
+.physDesc b{color:#fff;}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>Simulador de OTDR multi-marca — 6 escenarios</h1>
+    <div class="sub">Física real de reflectometría · Editor de eventos en vivo · Splitters GR-1209 · Vista física por evento</div>
+  </div>
+  <div class="device-tabs">
+    <button class="active" data-device="exfo">EXFO MAX-730B</button>
+    <button data-device="viavi">VIAVI SmartOTDR</button>
+    <button data-device="grandway">Grandway FHO5000</button>
+  </div>
+</div>
+
+<div class="scenario-tabs" id="scenarioTabs"></div>
+<div class="scenario-banner" id="scenarioBanner"></div>
+
+<div class="instructor-toggle">
+  <button id="btnToggleInstructor" onclick="toggleInstructor()">🛠 Editor de eventos y atenuación (modo instructor) — clic para expandir</button>
+</div>
+<div class="instructor-panel show" id="instructorPanel">
+  <div class="instructor-row">
+    <label>Longitud total del enlace (km)</label>
+    <input type="number" id="totalKmInput" step="0.1" min="0.5">
+    <button onclick="autoGenerate()">⚙ Generar patrón estándar (sin splitters)</button>
+    <button class="secondary" onclick="addEvent()">+ Agregar evento</button>
+    <button class="secondary" onclick="drawAll()">↻ Aplicar / refrescar gráfica</button>
+  </div>
+  <div class="editor-scroll">
+  <table class="editor" id="editorTable">
+    <thead>
+      <tr>
+        <th style="width:26px;">#</th>
+        <th style="width:130px;">Tipo de evento</th>
+        <th style="width:90px;">Distancia (km)</th>
+        <th style="width:90px;">Pérdida (dB)</th>
+        <th style="width:100px;">Reflectancia (dB)</th>
+        <th style="width:90px;">Relación splitter</th>
+        <th style="width:110px;">Atenuación tramo sig. (dB/km)</th>
+        <th style="width:36px;">Física</th>
+        <th style="width:36px;"></th>
+      </tr>
+    </thead>
+    <tbody id="editorBody"></tbody>
+  </table>
+  </div>
+  <div class="editor-note">
+    Conector y "Fin de fibra" son eventos <b>reflectivos</b>. Empalme y Macrocurvatura son no reflectivos.
+    <b>Splitter</b> también es no reflectivo pero introduce una pérdida grande (según su relación, norma Telcordia GR-1209) — puedes editarla manualmente después de elegir la relación. Haz clic en 🔬 para ver la física de cualquier evento individual.
+  </div>
+</div>
+
+<div class="device-frame" id="deviceFrame">
+  <div class="brand-strip">
+    <div class="logo" id="brandLogo">EXFO</div>
+    <div class="model" id="brandModel">MAX-730B-SM · iOLM/OTDR Module</div>
+  </div>
+
+  <div class="screen" id="screen">
+    <div class="status-bar" id="statusBar">
+      <div class="status-left">
+        <span class="chip" id="chipWave">1550 nm</span>
+        <span class="chip" id="chipPulse">1 µs</span>
+        <span class="chip" id="chipRange">20 km</span>
+        <span class="chip" id="chipAvg">30 s</span>
+      </div>
+      <div class="status-right">
+        <span class="chip" id="chipStatus">Prueba completa</span>
+        <span class="chip" id="chipTime">--:--</span>
+      </div>
+    </div>
+
+    <div class="screen-body relative">
+      <div class="plot-wrap">
+        <div class="plot-area"><canvas id="canvas"></canvas></div>
+        <div class="readout">
+          <span>Cursor A: <b id="curA">0.000 km / 0.00 dB</b></span>
+          <span>Cursor B: <b id="curB">— </b></span>
+          <span>Pérdida A↔B: <b id="curDelta">—</b></span>
+        </div>
+        <div class="events-tab">
+          <table>
+            <thead><tr><th>#</th><th>Evento</th><th>Distancia (km)</th><th>Pérdida (dB)</th><th>Reflectancia (dB)</th><th>Atenuación (dB/km)</th><th>Acumulada (dB)</th></tr></thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="side-panel" id="sidePanel">
+        <h3>Resumen del enlace</h3>
+        <div class="field"><label>Pérdida total</label><span id="sumLoss">—</span></div>
+        <div class="field"><label>ORL</label><span id="sumORL">—</span></div>
+        <div class="field"><label>Distancia al final</label><span id="sumDist">—</span></div>
+        <div class="field"><label>Nº de eventos</label><span id="sumEvt">—</span></div>
+        <h3>Índice de grupo (IOR)</h3>
+        <div class="field"><label>IOR</label><span>1.4682</span></div>
+      </div>
+
+      <div class="overlay" id="ovMenu">
+        <h2>Configuración de adquisición</h2>
+        <div class="ov-grid">
+          <div class="ov-field"><label>Longitud de onda</label>
+            <select id="selWave"><option value="1310">1310 nm</option><option value="1550" selected>1550 nm</option><option value="1625">1625 nm</option></select>
+          </div>
+          <div class="ov-field"><label>Ancho de pulso</label>
+            <select id="selPulse">
+              <option value="10">10 ns</option><option value="30">30 ns</option><option value="100">100 ns</option>
+              <option value="300">300 ns</option><option value="1000" selected>1 µs</option><option value="3000">3 µs</option>
+              <option value="10000">10 µs</option><option value="20000">20 µs</option><option value="40000">40 µs</option>
+            </select>
+          </div>
+          <div class="ov-field"><label>Rango de distancia</label>
+            <select id="selRange">
+              <option value="5">5 km</option><option value="10">10 km</option><option value="20" selected>20 km</option>
+              <option value="40">40 km</option><option value="80">80 km</option><option value="100">100 km</option>
+              <option value="150">150 km</option><option value="200">200 km</option><option value="250">250 km</option>
+            </select>
+          </div>
+          <div class="ov-field"><label>Tiempo de promediado</label>
+            <select id="selAvg">
+              <option value="5">5 s</option><option value="15">15 s</option><option value="30" selected>30 s</option>
+              <option value="60">1 min</option><option value="180">3 min</option><option value="600">10 min</option><option value="900">15 min</option>
+            </select>
+          </div>
+        </div>
+        <div class="ov-actions">
+          <button class="btn-primary" onclick="runAcquisition()">▶ Iniciar prueba</button>
+          <button class="btn-secondary" onclick="closeOverlay('ovMenu')">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="ovFile">
+        <h2>Gestión de archivos</h2>
+        <div class="ov-grid">
+          <div class="ov-field"><label>Prefijo de nombre de archivo</label><input id="fileprefix" type="text" value="ESCENARIO"></div>
+          <div class="ov-field"><label>Tipo de nombre</label>
+            <select id="filenaming"><option>Prefijo + Consecutivo</option><option>Prefijo + Fecha/Hora</option></select>
+          </div>
+        </div>
+        <div class="ov-actions" style="margin-bottom:18px;">
+          <button class="btn-primary" onclick="saveTrace()">💾 Guardar trazado (.sor)</button>
+          <button class="btn-secondary" onclick="exportTrace('pdf')">Exportar PDF</button>
+          <button class="btn-secondary" onclick="exportTrace('csv')">Exportar CSV</button>
+        </div>
+        <h2 style="font-size:12px;color:#9aa5ad;">Archivos guardados en esta sesión</h2>
+        <div class="file-list" id="fileList"></div>
+        <div class="ov-actions"><button class="btn-secondary" onclick="closeOverlay('ovFile')">Cerrar</button></div>
+      </div>
+
+      <div class="overlay" id="ovPhysics">
+        <h2 id="physTitle">Física del evento</h2>
+        <canvas id="physFiber" class="physFiber" height="110"></canvas>
+        <div class="physDesc" id="physDesc"></div>
+        <div class="ov-actions"><button class="btn-secondary" onclick="closeOverlay('ovPhysics')">Cerrar</button></div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="softkeys" id="softkeys"></div>
+  </div>
+  <div class="hw-buttons" id="hwButtons"></div>
+</div>
+
+<div class="legend-note">
+  <b>Nota técnica:</b> retrodispersión de Rayleigh (pendiente = 2·α·distancia, α editable por tramo), reflexiones de Fresnel en eventos reflectivos, zona muerta proporcional al ancho de pulso, piso de ruido según promediado/ancho de pulso, y clipping realista: si la señal cae por debajo del piso de ruido antes de llegar al evento, la traza se funde en ruido — tal como en un OTDR real (necesitas mejores parámetros de adquisición para "ver" más lejos).
+</div>
+
+<script>
+/* ============================================================
+   ESCENARIOS
+   ============================================================ */
+const ALPHA_BASE = {1310:0.345, 1550:0.205, 1625:0.235};
+const SPLIT_LOSS = {'1:2':3.6,'1:4':7.3,'1:8':10.5,'1:16':13.8,'1:32':17.1,'1:64':20.5,'1:128':23.9};
+
+function newEvent(type, km, loss, reflectance, spanAlpha, extra){
+  return Object.assign({type, km, loss, reflectance, spanAlpha}, extra||{});
+}
+
+function autoBaseEvents(totalKm, spliceInterval, connInterval){
+  spliceInterval = spliceInterval||4; connInterval = connInterval||15;
+  const alpha = ALPHA_BASE[settings.wave];
+  const evts=[];
+  const push=(ev)=>{ while(evts.find(e=>Math.abs(e.km-ev.km)<0.25)) ev.km=+(ev.km+0.3).toFixed(2); evts.push(ev); };
+  push(newEvent('connector',0,0.35,-14,alpha));
+  for(let d=spliceInterval; d<totalKm-0.3; d+=spliceInterval) push(newEvent('splice',+d.toFixed(2),0.07,null,alpha));
+  for(let d=connInterval; d<totalKm-0.3; d+=connInterval) push(newEvent('connector',+d.toFixed(2),0.45,-38,alpha));
+  return evts;
+}
+function insertEvt(evts, ev){ while(evts.find(e=>Math.abs(e.km-ev.km)<0.25)) ev.km=+(ev.km+0.3).toFixed(2); evts.push(ev); return evts; }
+
+const SCENARIOS = {
+  p2p_10:{
+    name:'1. P2P 0–10 km', totalKm:10.6,
+    desc:'Enlace Punto a Punto, 0–10 km, sin splitter. Fibra monomodo G.652D. Conector al inicio y al final, empalme cada 4 km, mínimo 1 macrocurvatura.',
+    defaultSettings:{wave:1550,pulse:1000,range:20,avg:30},
+    build(){ const e=autoBaseEvents(10.6); insertEvt(e,newEvent('macrobend',5.8,0.6,null,ALPHA_BASE[settings.wave])); insertEvt(e,newEvent('end',10.6,0,-25,null)); e.sort((a,b)=>a.km-b.km); return e; }
+  },
+  ftth_10:{
+    name:'2. FTTH 0–10 km (1–2 splitters)', totalKm:9.4,
+    desc:'Enlace FTTH típico de dos etapas: splitter 1:8 en gabinete + splitter 1:4 cerca del usuario (split efectivo ≈1:32). Empalmes cada 4 km, conector final en el ONT.',
+    defaultSettings:{wave:1550,pulse:1000,range:10,avg:60},
+    build(){ const e=autoBaseEvents(9.4,4,15);
+      insertEvt(e,newEvent('splitter',2.1,SPLIT_LOSS['1:8'],null,ALPHA_BASE[settings.wave],{ratio:'1:8'}));
+      insertEvt(e,newEvent('splitter',5.3,SPLIT_LOSS['1:4'],null,ALPHA_BASE[settings.wave],{ratio:'1:4'}));
+      insertEvt(e,newEvent('macrobend',7.0,0.6,null,ALPHA_BASE[settings.wave]));
+      insertEvt(e,newEvent('end',9.4,0,-20,null));
+      e.sort((a,b)=>a.km-b.km); return e; }
+  },
+  p2p_110:{
+    name:'3. P2P 100–120 km', totalKm:110,
+    desc:'Enlace Punto a Punto de larga distancia, 110 km. Requiere pulso ancho y promediado largo por el alto presupuesto de pérdidas. Empalme cada 4 km (empalmes de carrete), conector cada 15 km (ODF/repartidores).',
+    defaultSettings:{wave:1550,pulse:20000,range:150,avg:180},
+    build(){ const e=autoBaseEvents(110); insertEvt(e,newEvent('macrobend',60,0.6,null,ALPHA_BASE[settings.wave])); insertEvt(e,newEvent('end',110,0,-25,null)); e.sort((a,b)=>a.km-b.km); return e; }
+  },
+  gpon_3split:{
+    name:'4. GPON 3 splitters', totalKm:18,
+    desc:'Red GPON con 3 etapas de splitter en cascada (1:2 → 1:4 → 1:8, split acumulado ≈1:64 en la rama trazada). Empalmes cada 4 km, conector cerca del ONT.',
+    defaultSettings:{wave:1550,pulse:1000,range:20,avg:60},
+    build(){ const e=autoBaseEvents(18,4,15);
+      insertEvt(e,newEvent('splitter',2.0,SPLIT_LOSS['1:2'],null,ALPHA_BASE[settings.wave],{ratio:'1:2'}));
+      insertEvt(e,newEvent('splitter',6.5,SPLIT_LOSS['1:4'],null,ALPHA_BASE[settings.wave],{ratio:'1:4'}));
+      insertEvt(e,newEvent('splitter',11.0,SPLIT_LOSS['1:8'],null,ALPHA_BASE[settings.wave],{ratio:'1:8'}));
+      insertEvt(e,newEvent('macrobend',14.0,0.5,null,ALPHA_BASE[settings.wave]));
+      insertEvt(e,newEvent('end',18,0,-22,null));
+      e.sort((a,b)=>a.km-b.km); return e; }
+  },
+  gpon_1_128:{
+    name:'5. GPON 1 splitter 1:128', totalKm:20,
+    desc:'Red GPON con un único splitter 1:128 (máximo split soportado por la norma GPON). Alta pérdida concentrada en un solo evento — requiere buen rango dinámico.',
+    defaultSettings:{wave:1550,pulse:3000,range:40,avg:120},
+    build(){ const e=autoBaseEvents(20);
+      insertEvt(e,newEvent('splitter',5.0,SPLIT_LOSS['1:128'],null,ALPHA_BASE[settings.wave],{ratio:'1:128'}));
+      insertEvt(e,newEvent('macrobend',12.0,0.6,null,ALPHA_BASE[settings.wave]));
+      insertEvt(e,newEvent('end',20,0,-20,null));
+      e.sort((a,b)=>a.km-b.km); return e; }
+  },
+  p2p_180:{
+    name:'6. P2P 180 km', totalKm:180,
+    desc:'Enlace Punto a Punto ultra largo, 180 km. Exige pulso máximo, rango extendido y promediado de varios minutos — típico de troncales interurbanas o backbone.',
+    defaultSettings:{wave:1550,pulse:20000,range:200,avg:600},
+    build(){ const e=autoBaseEvents(180); insertEvt(e,newEvent('macrobend',100,0.6,null,ALPHA_BASE[settings.wave])); insertEvt(e,newEvent('end',180,0,-25,null)); e.sort((a,b)=>a.km-b.km); return e; }
+  }
+};
+let currentScenario = 'p2p_10';
+
+function buildScenarioTabs(){
+  const wrap = document.getElementById('scenarioTabs'); wrap.innerHTML='';
+  Object.keys(SCENARIOS).forEach(id=>{
+    const b=document.createElement('button'); b.textContent=SCENARIOS[id].name;
+    b.className = id===currentScenario?'active':''; b.onclick=()=>loadScenario(id);
+    wrap.appendChild(b);
+  });
+}
+function loadScenario(id){
+  currentScenario = id;
+  const sc = SCENARIOS[id];
+  settings = Object.assign({}, sc.defaultSettings);
+  document.getElementById('selWave').value = settings.wave;
+  document.getElementById('selPulse').value = settings.pulse;
+  document.getElementById('selRange').value = settings.range;
+  document.getElementById('selAvg').value = settings.avg;
+  document.getElementById('chipWave').textContent = settings.wave+' nm';
+  document.getElementById('chipPulse').textContent = settings.pulse>=1000?(settings.pulse/1000)+' µs':settings.pulse+' ns';
+  document.getElementById('chipRange').textContent = settings.range+' km';
+  document.getElementById('chipAvg').textContent = settings.avg>=60?(settings.avg/60)+' min':settings.avg+' s';
+  LINK.totalKm = sc.totalKm;
+  LINK.events = sc.build();
+  document.getElementById('scenarioBanner').innerHTML = '<b>'+sc.name+'.</b> '+sc.desc;
+  document.getElementById('fileprefix').value = id.toUpperCase();
+  buildScenarioTabs();
+  renderEditor();
+  drawAll();
+}
+
+/* ============================================================
+   ESTADO DEL ENLACE (editable en vivo)
+   ============================================================ */
+let LINK = { totalKm: 10.6, events: [] };
+let settings = {wave:1550, pulse:1000, range:20, avg:30};
+let cursorA = null, cursorB = null;
+let tracePoints = [];
+let savedFiles = [];
+
+function autoGenerate(){
+  const total = parseFloat(document.getElementById('totalKmInput').value) || LINK.totalKm;
+  LINK.totalKm = total;
+  const evts = autoBaseEvents(total);
+  let mb = +(total*0.55).toFixed(2);
+  while(evts.find(e=>Math.abs(e.km-mb)<0.25)) mb += 0.3;
+  if(mb < total-0.3) evts.push(newEvent('macrobend', mb, 0.6, null, ALPHA_BASE[settings.wave]));
+  evts.push(newEvent('end', +total.toFixed(2), 0, -25, null));
+  evts.sort((a,b)=>a.km-b.km);
+  LINK.events = evts;
+  renderEditor(); drawAll();
+  showToast('Patrón estándar generado para '+total+' km (sin splitters)');
+}
+
+function addEvent(){
+  const lastReal = LINK.events.filter(e=>e.type!=='end');
+  const km = lastReal.length? +(lastReal[lastReal.length-1].km + 1).toFixed(2) : 1;
+  LINK.events.splice(LINK.events.length-1,0,newEvent('splice', Math.min(km, LINK.totalKm-0.1), 0.1, null, ALPHA_BASE[settings.wave]));
+  LINK.events.sort((a,b)=>a.km-b.km);
+  renderEditor(); drawAll();
+}
+function removeEvent(idx){
+  if(LINK.events[idx].type==='end'){ showToast('No se puede eliminar el evento de fin de fibra'); return; }
+  LINK.events.splice(idx,1);
+  renderEditor(); drawAll();
+}
+
+function renderEditor(){
+  document.getElementById('totalKmInput').value = LINK.totalKm;
+  const body = document.getElementById('editorBody');
+  body.innerHTML='';
+  LINK.events.forEach((ev,i)=>{
+    const isReflective = (ev.type==='connector'||ev.type==='end');
+    const isSplitter = ev.type==='splitter';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td><select onchange="editEvent(${i},'type',this.value)">
+          <option value="connector" ${ev.type==='connector'?'selected':''}>Conector</option>
+          <option value="splice" ${ev.type==='splice'?'selected':''}>Empalme</option>
+          <option value="macrobend" ${ev.type==='macrobend'?'selected':''}>Macrocurvatura</option>
+          <option value="splitter" ${ev.type==='splitter'?'selected':''}>Splitter</option>
+          <option value="end" ${ev.type==='end'?'selected':''} ${ev.type!=='end'?'disabled':''}>Fin de fibra</option>
+        </select></td>
+      <td><input type="number" step="0.01" value="${ev.km}" onchange="editEvent(${i},'km',parseFloat(this.value))"></td>
+      <td><input type="number" step="0.01" value="${ev.loss}" onchange="editEvent(${i},'loss',parseFloat(this.value))"></td>
+      <td><input type="number" step="0.5" value="${ev.reflectance!==null&&ev.reflectance!==undefined?ev.reflectance:''}" ${isReflective?'':'disabled'} onchange="editEvent(${i},'reflectance',parseFloat(this.value))"></td>
+      <td><select ${isSplitter?'':'disabled'} onchange="editEvent(${i},'ratio',this.value)">
+          ${Object.keys(SPLIT_LOSS).map(r=>`<option value="${r}" ${ev.ratio===r?'selected':''}>${r}</option>`).join('')}
+        </select></td>
+      <td><input type="number" step="0.01" value="${ev.spanAlpha!==null&&ev.spanAlpha!==undefined?ev.spanAlpha:''}" ${ev.type==='end'?'disabled':''} onchange="editEvent(${i},'spanAlpha',parseFloat(this.value))"></td>
+      <td><button class="rowphys" onclick="openPhysicsModal(${i})">🔬</button></td>
+      <td>${ev.type==='end'?'':'<button class=\"rowdel\" onclick=\"removeEvent('+i+')\">✕</button>'}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+function editEvent(idx, field, value){
+  LINK.events[idx][field] = value;
+  if(field==='type'){
+    if(value==='splice'||value==='macrobend'||value==='splitter'){ LINK.events[idx].reflectance=null; }
+    else if(LINK.events[idx].reflectance===null||LINK.events[idx].reflectance===undefined){ LINK.events[idx].reflectance = value==='end'?-25:-14; }
+    if(value==='splitter'){ LINK.events[idx].ratio = LINK.events[idx].ratio||'1:8'; LINK.events[idx].loss = SPLIT_LOSS[LINK.events[idx].ratio]; }
+    else { delete LINK.events[idx].ratio; }
+  }
+  if(field==='ratio'){ LINK.events[idx].loss = SPLIT_LOSS[value]; }
+  if(field==='km'){ LINK.events.sort((a,b)=>a.km-b.km); }
+  renderEditor();
+  drawAll();
+}
+
+function toggleInstructor(){ document.getElementById('instructorPanel').classList.toggle('show'); }
+
+/* ============================================================
+   TEMAS POR MARCA
+   ============================================================ */
+const THEMES = {
+  exfo:{ frameBg:'linear-gradient(160deg,#e8ebee,#c7ccd1)', frameBorder:'#9aa3ab', logo:'EXFO', logoColor:'#f5821f',
+    model:'MAX-730B-SM · iOLM/OTDR Module', screenBg:'#0a1420', statusBg:'#0f1e30', ink:'#dfe9f2', muted:'#7c94a8',
+    grid:'#152840', axis:'#3a5876', trace:'#d6ff3a', traceGlow:'rgba(214,255,58,.25)', accent:'#f5821f',
+    softkeyBg:'#111f30', sidePanelBg:'#0d1b29',
+    hw:[['MENU','#2b3b4d'],['FILE','#2b3b4d'],['REAL TIME','#2b3b4d'],['ESC','#3a2b2b'],['ON/OFF','#f5821f']]},
+  viavi:{ frameBg:'linear-gradient(160deg,#2a2d31,#131417)', frameBorder:'#000', logo:'VIAVI', logoColor:'#84bd00',
+    model:'SmartOTDR-100 · SmarTEST', screenBg:'#08090a', statusBg:'#101214', ink:'#e7ebe4', muted:'#7d857d',
+    grid:'#1c1f1a', axis:'#3d4438', trace:'#ffcc00', traceGlow:'rgba(255,204,0,.22)', accent:'#84bd00',
+    softkeyBg:'#121412', sidePanelBg:'#0c0e0b',
+    hw:[['MENU','#2a2d28'],['FILE','#2a2d28'],['SMART ACQ','#2a2d28'],['ESC','#332525'],['ON/OFF','#84bd00']]},
+  grandway:{ frameBg:'linear-gradient(160deg,#dfe6ee,#aebccb)', frameBorder:'#8695a6', logo:'GRANDWAY', logoColor:'#0064b1',
+    model:'FHO5000 (Trimerx) · Módulo OTDR', screenBg:'#061826', statusBg:'#0a2337', ink:'#dcecf7', muted:'#6f93ac',
+    grid:'#0f2c42', axis:'#2e5878', trace:'#ffd400', traceGlow:'rgba(255,212,0,.2)', accent:'#0064b1',
+    softkeyBg:'#0a2032', sidePanelBg:'#081a29',
+    hw:[['MENÚ','#12405e'],['ARCHIVO','#12405e'],['PREPARAR','#12405e'],['ESC','#5e1e1e'],['ON/OFF','#0064b1']]}
+};
+let currentDevice = 'exfo';
+
+function applyTheme(dev){
+  const t = THEMES[dev]; currentDevice = dev;
+  document.getElementById('deviceFrame').style.background = t.frameBg;
+  document.getElementById('deviceFrame').style.border = '1px solid '+t.frameBorder;
+  document.getElementById('brandLogo').textContent = t.logo;
+  document.getElementById('brandLogo').style.color = t.logoColor;
+  document.getElementById('brandModel').textContent = t.model;
+  document.getElementById('screen').style.background = t.screenBg;
+  document.getElementById('statusBar').style.background = t.statusBg;
+  document.getElementById('statusBar').style.color = t.ink;
+  document.getElementById('screen').style.color = t.ink;
+  document.getElementById('sidePanel').style.background = t.sidePanelBg;
+  document.getElementById('sidePanel').style.color = t.ink;
+  document.getElementById('softkeys').style.background = t.softkeyBg;
+  document.querySelectorAll('.events-tab').forEach(e=>e.style.background = t.sidePanelBg);
+
+  const sk = document.getElementById('softkeys'); sk.innerHTML='';
+  const labels = dev==='grandway' ? ['Curva/Evento','Zoom','Marcadores','Config.','Salir']
+    : (dev==='viavi' ? ['Trace/Events','Zoom','Markers','Setup','Real Time'] : ['Curve/Events','Zoom','Cursors','Setup','iOLM']);
+  labels.forEach((l,i)=>{
+    const b=document.createElement('button'); b.textContent=(i+1)+' '+l; b.style.color=t.ink;
+    b.onclick=()=>{ if(l.toLowerCase().includes('config')||l.toLowerCase().includes('setup')) openOverlay('ovMenu'); };
+    sk.appendChild(b);
+  });
+  const hw = document.getElementById('hwButtons'); hw.innerHTML='';
+  t.hw.forEach(([label,color])=>{
+    const b=document.createElement('div'); b.className='hw-btn'; b.style.background=color; b.textContent=label;
+    b.onclick=()=>{
+      const l=label.toLowerCase();
+      if(l.includes('menu')||l.includes('menú')) openOverlay('ovMenu');
+      else if(l.includes('file')||l.includes('archivo')) openOverlay('ovFile');
+      else if(l.includes('esc')) { closeOverlay('ovMenu'); closeOverlay('ovFile'); closeOverlay('ovPhysics'); }
+      else if(l.includes('on/off')) showToast('Encendiendo módulo OTDR…');
+      else showToast(label+' activado');
+    };
+    hw.appendChild(b);
+  });
+  document.querySelectorAll('.device-tabs button').forEach(b=>b.classList.toggle('active', b.dataset.device===dev));
+  drawAll();
+}
+document.querySelectorAll('.device-tabs button').forEach(b=>b.addEventListener('click', ()=>applyTheme(b.dataset.device)));
+
+/* ============================================================
+   FÍSICA DEL OTDR (motor principal)
+   ============================================================ */
+function fresnelSpikeHeightDB(reflectanceDB, pulseWidthNs){
+  const base = -(reflectanceDB);
+  const pulseGain = Math.log10(pulseWidthNs/10+1)*4;
+  return Math.max(2, 34 - base*0.7 + pulseGain*0.6) * 0.42;
+}
+function eventDeadZoneKm(pulseWidthNs){ return Math.max(0.0006, pulseWidthNs*0.0001); }
+function dynamicRangeDB(pulseWidthNs, avgSec){ return 18 + 6*Math.log10(pulseWidthNs/10) + 4*Math.log10(avgSec/5+1); }
+function noiseSigma(avgSec){ return 0.05 / Math.sqrt(avgSec/5); }
+function macrobendWaveFactor(wave){ return wave===1310?1.0 : (wave===1550?1.9:2.6); }
+function effectiveLoss(ev){ if(ev.type==='macrobend') return ev.loss*macrobendWaveFactor(settings.wave); return ev.loss; }
+
+function cumAt(km){
+  let c = 0, prev = 0, a = ALPHA_BASE[settings.wave];
+  for(const ev of LINK.events){
+    if(ev.km >= km) break;
+    c += a*(ev.km-prev);
+    c += effectiveLoss(ev);
+    prev = ev.km;
+    if(ev.spanAlpha!==null && ev.spanAlpha!==undefined && !isNaN(ev.spanAlpha)) a = ev.spanAlpha;
+  }
+  c += a*(km-prev);
+  return c;
+}
+
+function buildTrace(){
+  const displayRange = settings.range;
+  const N = 1600;
+  const pts = [];
+  const dz = eventDeadZoneKm(settings.pulse);
+  const dr = dynamicRangeDB(settings.pulse, settings.avg);
+  const sigma = noiseSigma(settings.avg);
+
+  for(let i=0;i<=N;i++){
+    const km = displayRange*i/N;
+    let y = -2*cumAt(km);
+    if(km > LINK.totalKm){
+      y = -dr + (Math.random()-0.5)*0.4 - (km-LINK.totalKm)*0.02;
+    } else if(y < -dr+1.5){
+      // la señal se funde en el piso de ruido antes de llegar al evento/objetivo
+      y = -dr + (Math.random()-0.5)*0.6;
+    } else {
+      y += (Math.random()-0.5)*2*sigma;
+    }
+    pts.push({km,y});
+  }
+  for(const ev of LINK.events){
+    if(ev.km > displayRange) continue;
+    if(ev.reflectance===null || ev.reflectance===undefined || isNaN(ev.reflectance)) continue;
+    const spike = fresnelSpikeHeightDB(ev.reflectance, settings.pulse);
+    const baseIdx = Math.round(ev.km/displayRange*N);
+    const widthPts = Math.max(2, Math.round(dz/displayRange*N));
+    for(let k=-widthPts;k<=widthPts;k++){
+      const idx = baseIdx+k;
+      if(idx<0||idx>=pts.length) continue;
+      const decay = Math.exp(-Math.pow(k/(widthPts*0.6),2));
+      pts[idx].y = pts[idx].y + spike*decay;
+    }
+  }
+  return pts;
+}
+
+/* ============================================================
+   DIBUJO PRINCIPAL
+   ============================================================ */
+function sizeCanvasSafe(cv, fallbackH){
+  if(cv._logicalH === undefined){ cv._logicalH = cv.height || fallbackH || 100; }
+  const dpr = window.devicePixelRatio||1;
+  const w = cv.parentElement.clientWidth || 300;
+  const h = cv._logicalH;
+  cv.width = Math.max(1, Math.round(w*dpr));
+  cv.height = Math.max(1, Math.round(h*dpr));
+  cv.style.width = '100%'; cv.style.height = h+'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w, h};
+}
+
+function drawAll(){
+  tracePoints = buildTrace();
+  const canvas = document.getElementById('canvas');
+  const {ctx,w:W,h:H} = sizeCanvasSafe(canvas, canvas.parentElement.clientHeight||260);
+  const t = THEMES[currentDevice];
+  const padL=42, padR=10, padT=10, padB=20;
+  const plotW = W-padL-padR, plotH = H-padT-padB;
+  ctx.clearRect(0,0,W,H);
+
+  const yMin = -Math.max(20, dynamicRangeDB(settings.pulse,settings.avg)+3);
+  const yMax = 6;
+  function xPix(km){ return padL + (km/settings.range)*plotW; }
+  function yPix(db){ return padT + (yMax-db)/(yMax-yMin)*plotH; }
+
+  ctx.strokeStyle = t.grid; ctx.lineWidth=1; ctx.font='10px Arial'; ctx.fillStyle=t.muted;
+  for(let km=0; km<=settings.range; km+=settings.range/10){
+    const x = xPix(km);
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+plotH); ctx.stroke();
+    ctx.fillText(km.toFixed(1), x-8, padT+plotH+14);
+  }
+  for(let db=Math.ceil(yMin/5)*5; db<=yMax; db+=5){
+    const y = yPix(db);
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+plotW,y); ctx.stroke();
+    ctx.fillText(db.toString(), 4, y+3);
+  }
+  ctx.strokeStyle = t.axis; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(padL,padT); ctx.lineTo(padL,padT+plotH); ctx.lineTo(padL+plotW,padT+plotH); ctx.stroke();
+
+  ctx.beginPath();
+  tracePoints.forEach((p,i)=>{ const x=xPix(p.km), y=yPix(p.y); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.strokeStyle = t.trace; ctx.lineWidth=1.6; ctx.shadowColor=t.traceGlow; ctx.shadowBlur=4; ctx.stroke(); ctx.shadowBlur=0;
+
+  LINK.events.forEach((ev,i)=>{
+    if(ev.km>settings.range) return;
+    const x=xPix(ev.km);
+    ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+plotH); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=t.accent; ctx.font='bold 10px Arial';
+    const mark = ev.type==='connector'?'C':ev.type==='splice'?'S':ev.type==='macrobend'?'M':ev.type==='splitter'?'D':'E';
+    ctx.fillText(mark, x-3, padT+10);
+  });
+
+  function drawCursor(km,color,label){
+    if(km===null) return;
+    const x=xPix(km);
+    ctx.strokeStyle=color; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+plotH); ctx.stroke();
+    ctx.fillStyle=color; ctx.font='bold 10px Arial'; ctx.fillText(label,x+3,padT+22);
+  }
+  drawCursor(cursorA,'#4fc3f7','A'); drawCursor(cursorB,'#ff8a65','B');
+
+  updateReadouts(); updateEventsTable(); updateSummary();
+}
+
+function findY(km){ let best=tracePoints[0]; for(const p of tracePoints){ if(Math.abs(p.km-km)<Math.abs(best.km-km)) best=p; } return best?best.y:0; }
+
+document.getElementById('canvas').addEventListener('click',(e)=>{
+  const canvas = document.getElementById('canvas');
+  const rect = canvas.getBoundingClientRect();
+  const padL=42, padR=10;
+  const plotW = rect.width-padL-padR;
+  const km = ((e.clientX-rect.left-padL)/plotW)*settings.range;
+  if(km<0||km>settings.range) return;
+  if(e.shiftKey){ cursorB = km; } else { cursorA = km; }
+  drawAll();
+});
+
+function updateReadouts(){
+  const a=document.getElementById('curA'), b=document.getElementById('curB'), d=document.getElementById('curDelta');
+  a.textContent = cursorA!==null ? cursorA.toFixed(3)+' km / '+findY(cursorA).toFixed(2)+' dB' : '0.000 km / 0.00 dB';
+  b.textContent = cursorB!==null ? cursorB.toFixed(3)+' km / '+findY(cursorB).toFixed(2)+' dB' : '—';
+  d.textContent = (cursorA!==null && cursorB!==null) ? Math.abs(findY(cursorA)-findY(cursorB)).toFixed(2)+' dB' : '—';
+}
+
+function updateEventsTable(){
+  const body = document.getElementById('eventsBody'); body.innerHTML='';
+  let cum=0, prevKm=0, a=ALPHA_BASE[settings.wave];
+  LINK.events.forEach((ev,i)=>{
+    cum += a*(ev.km-prevKm) + effectiveLoss(ev);
+    prevKm=ev.km;
+    if(ev.spanAlpha!==null && ev.spanAlpha!==undefined && !isNaN(ev.spanAlpha)) a = ev.spanAlpha;
+    const tr=document.createElement('tr'); tr.className='evt-'+ev.type;
+    const typeLabel = ev.type==='connector'?'Conector':ev.type==='splice'?'Empalme':ev.type==='macrobend'?'Macrocurvatura':ev.type==='splitter'?('Splitter '+ev.ratio):'Fin de fibra';
+    tr.innerHTML = `<td>${i+1}</td><td>${typeLabel}</td><td>${ev.km.toFixed(3)}</td>
+      <td>${effectiveLoss(ev).toFixed(2)}</td><td>${ev.reflectance!==null&&ev.reflectance!==undefined&&!isNaN(ev.reflectance)?ev.reflectance+' dB':'no reflectivo'}</td>
+      <td>${(ev.spanAlpha!==null&&ev.spanAlpha!==undefined&&!isNaN(ev.spanAlpha))?ev.spanAlpha.toFixed(3):'—'}</td><td>${cum.toFixed(2)}</td>`;
+    body.appendChild(tr);
+  });
+  const totalRow=document.createElement('tr'); totalRow.className='total';
+  totalRow.innerHTML = `<td colspan="6">Pérdida total del enlace</td><td>${cum.toFixed(2)} dB</td>`;
+  body.appendChild(totalRow);
+}
+
+function updateSummary(){
+  let cum=0, prevKm=0, a=ALPHA_BASE[settings.wave];
+  LINK.events.forEach(ev=>{ cum += a*(ev.km-prevKm)+effectiveLoss(ev); prevKm=ev.km; if(ev.spanAlpha!==null && ev.spanAlpha!==undefined && !isNaN(ev.spanAlpha)) a=ev.spanAlpha; });
+  document.getElementById('sumLoss').textContent = cum.toFixed(2)+' dB';
+  document.getElementById('sumORL').textContent = '38.2 dB';
+  document.getElementById('sumDist').textContent = LINK.totalKm.toFixed(3)+' km';
+  document.getElementById('sumEvt').textContent = LINK.events.length;
+}
+
+/* ============================================================
+   OVERLAYS / ACCIONES
+   ============================================================ */
+function openOverlay(id){ document.getElementById(id).classList.add('show'); }
+function closeOverlay(id){ document.getElementById(id).classList.remove('show'); }
+
+function runAcquisition(){
+  settings.wave = parseInt(document.getElementById('selWave').value);
+  settings.pulse = parseInt(document.getElementById('selPulse').value);
+  settings.range = parseInt(document.getElementById('selRange').value);
+  settings.avg = parseInt(document.getElementById('selAvg').value);
+  document.getElementById('chipWave').textContent = settings.wave+' nm';
+  document.getElementById('chipPulse').textContent = (settings.pulse>=1000? (settings.pulse/1000)+' µs':settings.pulse+' ns');
+  document.getElementById('chipRange').textContent = settings.range+' km';
+  document.getElementById('chipAvg').textContent = (settings.avg>=60? (settings.avg/60)+' min':settings.avg+' s');
+  document.getElementById('chipStatus').textContent = 'Adquiriendo…';
+  closeOverlay('ovMenu');
+  setTimeout(()=>{
+    drawAll();
+    document.getElementById('chipStatus').textContent='Prueba completa';
+    document.getElementById('chipTime').textContent = new Date().toLocaleTimeString();
+    showToast('Adquisición completada — '+settings.avg+' s de promediado');
+  }, 400);
+}
+
+function saveTrace(){
+  const prefix = document.getElementById('fileprefix').value || 'TRACE';
+  const idx = (savedFiles.length+1).toString().padStart(3,'0');
+  const fname = `${prefix}_${settings.wave}nm_${idx}.sor`;
+  savedFiles.push({name:fname, meta:`${settings.range} km · ${new Date().toLocaleString()}`});
+  renderFileList(); showToast('Guardado: '+fname);
+}
+function exportTrace(fmt){
+  const prefix = document.getElementById('fileprefix').value || 'TRACE';
+  showToast('Exportado como '+prefix+'.'+fmt);
+}
+function renderFileList(){
+  const list = document.getElementById('fileList'); list.innerHTML='';
+  if(savedFiles.length===0){ list.innerHTML = '<div class="file-row"><span class="fmeta">Aún no hay archivos guardados en esta sesión.</span></div>'; return; }
+  savedFiles.forEach(f=>{
+    const row=document.createElement('div'); row.className='file-row';
+    row.innerHTML = `<span class="fname">${f.name}</span><span class="fmeta">${f.meta}</span>`;
+    list.appendChild(row);
+  });
+}
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(window._toastTimer); window._toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ============================================================
+   MODAL DE FÍSICA POR EVENTO
+   ============================================================ */
+function splitterBranches(ratio){ return parseInt(ratio.split(':')[1]); }
+
+function drawPhysicsMini(ev){
+  const cv = document.getElementById('physFiber');
+  const {ctx,w,h} = sizeCanvasSafe(cv, 110);
+  ctx.clearRect(0,0,w,h);
+  const midY = h/2, padX=30, fiberW=w-padX*2, xEv = padX+fiberW*0.55;
+  ctx.strokeStyle='#233246'; ctx.lineWidth=14; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(padX,midY); ctx.lineTo(xEv,midY); ctx.stroke();
+  ctx.strokeStyle='#ffcc55'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(padX,midY); ctx.lineTo(xEv,midY); ctx.stroke();
+  ctx.fillStyle='#334'; ctx.fillRect(2,midY-10,padX-6,20);
+  ctx.fillStyle='#ffcc55'; ctx.font='9px Arial'; ctx.fillText('LD',6,midY+3);
+
+  if(ev.type==='connector' || ev.type==='end'){
+    ctx.fillStyle='#ff6b6b'; ctx.fillRect(xEv-3,midY-13,6,26);
+    // reflejo hacia atras
+    ctx.strokeStyle='rgba(255,107,107,.7)'; ctx.setLineDash([4,3]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(xEv,midY-4); ctx.lineTo(padX,midY-4); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='#233246'; ctx.lineWidth=14;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+    ctx.strokeStyle='rgba(255,204,85,.35)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+  } else if(ev.type==='splice'){
+    ctx.strokeStyle='#7bdc8f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(xEv-5,midY-10); ctx.lineTo(xEv+5,midY+10); ctx.moveTo(xEv+5,midY-10); ctx.lineTo(xEv-5,midY+10); ctx.stroke();
+    ctx.strokeStyle='#233246'; ctx.lineWidth=14;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+    ctx.strokeStyle='rgba(255,204,85,.45)'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+  } else if(ev.type==='macrobend'){
+    ctx.strokeStyle='#b98bff'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(xEv, midY-8, 16, 0.2*Math.PI, 1.6*Math.PI); ctx.stroke();
+    for(let k=0;k<5;k++){
+      const ang = -Math.PI/2 + (k-2)*0.3;
+      ctx.strokeStyle='rgba(185,139,255,'+(0.55-k*0.08)+')'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(xEv,midY-16); ctx.lineTo(xEv+Math.cos(ang)*24, midY-16+Math.sin(ang)*24); ctx.stroke();
+    }
+    ctx.strokeStyle='#233246'; ctx.lineWidth=14;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+    ctx.strokeStyle='rgba(255,204,85,.4)'; ctx.lineWidth=2.6;
+    ctx.beginPath(); ctx.moveTo(xEv,midY); ctx.lineTo(w-padX,midY); ctx.stroke();
+  } else if(ev.type==='splitter'){
+    const n = Math.min(8, splitterBranches(ev.ratio||'1:8'));
+    ctx.fillStyle='#d6a6ff'; ctx.fillRect(xEv-4,midY-16,8,32);
+    for(let k=0;k<n;k++){
+      const targetY = midY-24 + (48/(n-1||1))*k;
+      ctx.strokeStyle='rgba(214,166,255,'+(0.75-0.35*k/n)+')'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(xEv+4,midY); ctx.lineTo(w-padX, targetY); ctx.stroke();
+    }
+  }
+  ctx.fillStyle='#dfe6ea'; ctx.font='10px Arial'; ctx.textAlign='center';
+  ctx.fillText('evento @ '+ev.km.toFixed(2)+' km', xEv, h-6);
+  ctx.textAlign='left';
+}
+
+function openPhysicsModal(idx){
+  const ev = LINK.events[idx];
+  document.getElementById('physTitle').textContent = 'Física del evento #'+(idx+1)+' — '+
+    (ev.type==='connector'?'Conector (reflexión de Fresnel)':ev.type==='splice'?'Empalme de fusión (sin reflexión)':
+     ev.type==='macrobend'?'Macrocurvatura (fuga de luz)':ev.type==='splitter'?('Splitter '+ev.ratio+' (divide potencia entre ramas)'):'Fin de fibra (reflexión de Fresnel)');
+  let desc='';
+  const loss = effectiveLoss(ev).toFixed(2);
+  if(ev.type==='connector'||ev.type==='end'){
+    desc = `Una fracción de la luz se refleja de vuelta en la interfaz del conector (<b>reflexión de Fresnel</b>, reflectancia configurada: <b>${ev.reflectance} dB</b>). El resto continúa hacia adelante con una pérdida de inserción de <b>${loss} dB</b>. Este es un evento <b>reflectivo</b>: en la traza real se ve como un pico agudo seguido de una zona muerta.`;
+  } else if(ev.type==='splice'){
+    desc = `El empalme de fusión une dos fibras sin dejar interfaz de aire, por lo que <b>no genera reflexión</b>. La pérdida (<b>${loss} dB</b>) proviene de pequeñas desalineaciones del núcleo o imperfecciones de fusión. En la traza se ve como un simple escalón hacia abajo, sin pico.`;
+  } else if(ev.type==='macrobend'){
+    desc = `En una curvatura demasiado cerrada, parte de la luz deja de cumplir la condición de reflexión total interna y <b>se fuga</b> hacia el revestimiento — se pierde, no se refleja. Pérdida actual: <b>${loss} dB</b> a ${settings.wave} nm (las macrocurvaturas empeoran mucho a mayor longitud de onda: por eso 1625 nm es ideal para detectarlas). Tampoco genera pico en la traza, solo un escalón.`;
+  } else if(ev.type==='splitter'){
+    const n = splitterBranches(ev.ratio);
+    desc = `Un splitter PLC divide la potencia óptica entre ${n} ramas de salida. La rama que el OTDR está trazando ve toda la pérdida del divisor de una sola vez: <b>${loss} dB</b> para una relación ${ev.ratio} (valor típico según Telcordia GR-1209, incluye pérdida de división ideal + exceso de pérdida por fabricación). No hay reflexión significativa (ORL típico >55 dB), por lo que en la traza se ve como un escalón muy grande sin pico.`;
+  }
+  document.getElementById('physDesc').innerHTML = desc;
+  openOverlay('ovPhysics');
+  drawPhysicsMini(ev);
+}
+
+/* init */
+window.addEventListener('resize', ()=>{ drawAll(); if(document.getElementById('ovPhysics').classList.contains('show')){ /* noop */ } });
+buildScenarioTabs();
+loadScenario('p2p_10');
+applyTheme('exfo');
+renderFileList();
+</script>
+</body>
+</html>
